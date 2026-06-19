@@ -13,6 +13,8 @@ export type RosterCategory = {
   id: string;
   name: string;
   taskPrompt: string;
+  fixture?: { type: string; path: string; expectedKeywords?: string[] };
+  artifacts?: string[];
   skills: RosterSkill[];
 };
 

@@ -1,4 +1,5 @@
 import type { RaceResults, SkillSummary, TrialResult } from "./results";
+import { byDurationAsc, byQualityDesc } from "./sort";
 
 export type CheckRates = {
   artifact: number;
@@ -49,10 +50,8 @@ const isParetoOptimal = (s: SkillSummary, all: SkillSummary[]): boolean =>
 
 export const buildBreakdown = (results: RaceResults): Breakdown => {
   const { summary, trials } = results;
-  const byDuration = [...summary].sort(
-    (a, b) => (a.medianDurationS ?? Infinity) - (b.medianDurationS ?? Infinity),
-  );
-  const byQuality = [...summary].sort((a, b) => (b.medianQuality ?? 0) - (a.medianQuality ?? 0));
+  const sortedByDuration = [...summary].sort(byDurationAsc);
+  const sortedByQuality = [...summary].sort(byQualityDesc);
   const baseline = summary.find((s) => s.skillId === "baseline") ?? null;
 
   const minCost = Math.min(...summary.map((s) => s.medianCostUsd ?? Infinity));
@@ -72,8 +71,8 @@ export const buildBreakdown = (results: RaceResults): Breakdown => {
       (s.medianQuality ?? 0) > (baseline.medianQuality ?? 0);
 
     const badges: string[] = [];
-    if (byDuration[0]?.skillId === s.skillId) badges.push("FASTEST");
-    if ((s.medianQuality ?? 0) === (byQuality[0]?.medianQuality ?? 0)) badges.push("TOP QUALITY");
+    if (sortedByDuration[0]?.skillId === s.skillId) badges.push("FASTEST");
+    if ((s.medianQuality ?? 0) === (sortedByQuality[0]?.medianQuality ?? 0)) badges.push("TOP QUALITY");
     if (Number.isFinite(minCost) && (s.medianCostUsd ?? Infinity) === minCost) badges.push("CHEAPEST");
     if (bestValue?.skillId === s.skillId && bestValue.medianCostUsd != null) badges.push("BEST VALUE");
     if (passive) badges.push("PASSIVE BOOST");
@@ -82,8 +81,8 @@ export const buildBreakdown = (results: RaceResults): Breakdown => {
     return {
       skillId: s.skillId,
       control,
-      place: byDuration.findIndex((d) => d.skillId === s.skillId) + 1,
-      qualityRank: byQuality.findIndex((d) => d.skillId === s.skillId) + 1,
+      place: sortedByDuration.findIndex((d) => d.skillId === s.skillId) + 1,
+      qualityRank: sortedByQuality.findIndex((d) => d.skillId === s.skillId) + 1,
       medianDurationS: s.medianDurationS,
       medianCostUsd: s.medianCostUsd,
       medianTurns: s.medianTurns,
@@ -108,8 +107,8 @@ export const buildBreakdown = (results: RaceResults): Breakdown => {
   });
 
   const insights: string[] = [];
-  const fastest = byDuration[0];
-  const topQ = byQuality[0];
+  const fastest = sortedByDuration[0];
+  const topQ = sortedByQuality[0];
 
   if (fastest && topQ && fastest.skillId !== topQ.skillId) {
     insights.push(

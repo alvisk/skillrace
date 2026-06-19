@@ -9,6 +9,7 @@ import type { Group, MeshBasicMaterial } from "three";
 import { laneColor } from "@/lib/palette";
 import { START_Z, TIME_SCALE, TRACK_LENGTH, type RacePhase } from "@/lib/race";
 import type { SkillSummary } from "@/lib/results";
+import { byDurationAsc } from "@/lib/sort";
 
 const LANE_X = [-5.6, -2.8, 0, 2.8, 5.6, -7.2];
 const ROAD_SCROLL_SPEED = 9;
@@ -288,9 +289,7 @@ const Sun = () => (
 export const RaceScene = ({ summary, phase, raceTime }: SceneProps) => {
   const cars = useMemo<CarSpec[]>(() => {
     const contenders = summary.slice(0, LANE_X.length);
-    const byDuration = [...contenders].sort(
-      (a, b) => (a.medianDurationS ?? FALLBACK_DURATION_S) - (b.medianDurationS ?? FALLBACK_DURATION_S),
-    );
+    const sorted = [...contenders].sort(byDurationAsc);
     return contenders.map((s, i) => {
       const durationS = s.medianDurationS ?? FALLBACK_DURATION_S;
       return {
@@ -299,7 +298,7 @@ export const RaceScene = ({ summary, phase, raceTime }: SceneProps) => {
         color: laneColor(i),
         durationS,
         speed: (TRACK_LENGTH * TIME_SCALE) / durationS,
-        place: byDuration.findIndex((d) => d.skillId === s.skillId) + 1,
+        place: sorted.findIndex((d) => d.skillId === s.skillId) + 1,
         label: s.skillId,
         sublabel: `${durationS}s · Q ${(s.medianQuality ?? 0).toFixed(2)}`,
         winner: i === 0,

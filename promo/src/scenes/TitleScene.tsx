@@ -1,11 +1,10 @@
 import React from "react";
 import {
   AbsoluteFill,
-  Easing,
-  interpolate,
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { clampedInterpolate, EASE_OUT } from "../anim";
 import { SynthwaveBackground } from "../components/SynthwaveBackground";
 import { NeonText, OutlineText } from "../components/NeonText";
 import { colors, fonts } from "../theme";
@@ -15,24 +14,15 @@ export const TitleScene: React.FC = () => {
   const { fps } = useVideoConfig();
 
   // Neon-tube flicker on, then steady.
-  const flicker = interpolate(
+  const flicker = clampedInterpolate(
     frame,
     [0, 3, 6, 9, 12, 16, 20],
     [0, 0.9, 0.2, 1, 0.4, 1, 1],
-    { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
   );
 
-  const rise = interpolate(frame, [0, 1 * fps], [40, 0], {
-    easing: Easing.bezier(0.16, 1, 0.3, 1),
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+  const rise = clampedInterpolate(frame, [0, 1 * fps], [40, 0], EASE_OUT);
 
-  const taglineIn = interpolate(frame, [25, 50], [0, 1], {
-    easing: Easing.bezier(0.16, 1, 0.3, 1),
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+  const taglineIn = clampedInterpolate(frame, [25, 50], [0, 1], EASE_OUT);
 
   return (
     <AbsoluteFill>
@@ -73,10 +63,7 @@ export const TitleScene: React.FC = () => {
         </div>
         <div
           style={{
-            opacity: interpolate(frame, [45, 70], [0, 1], {
-              extrapolateLeft: "clamp",
-              extrapolateRight: "clamp",
-            }),
+            opacity: clampedInterpolate(frame, [45, 70], [0, 1]),
             fontFamily: fonts.mono,
             fontSize: 24,
             color: colors.dim,

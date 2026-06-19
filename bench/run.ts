@@ -27,6 +27,9 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import type { Roster, RosterCategory, RosterSkill } from "../lib/roster.ts";
+import type { TrialChecks, TrialResult } from "../lib/results.ts";
+import { byQualityDescThenDurationAsc } from "../lib/sort.ts";
 
 const execFile = promisify(execFileCb);
 
@@ -48,30 +51,10 @@ const SKILL_DEST: Record<AgentKind, string> = {
   codex: ".agents/skills",
 };
 
-type SkillEntry = {
-  id: string;
-  install: string | null;
-  control?: boolean;
-  note?: string;
-};
-
-type Category = {
-  id: string;
-  name: string;
-  taskPrompt: string;
-  fixture: { type: string; path: string; expectedKeywords?: string[] };
+/** Category with required bench-specific fields. */
+type BenchCategory = RosterCategory & {
+  fixture: NonNullable<RosterCategory["fixture"]>;
   artifacts: string[];
-  skills: SkillEntry[];
-};
-
-type Roster = { trialsPerSkill: number; categories: Category[] };
-
-type Checks = {
-  artifactExists: boolean;
-  conventionalFormat: boolean;
-  keywordCoverage: number;
-  didNotCommit: boolean;
-  quality: number;
 };
 
 type RunOutcome = {
@@ -86,13 +69,6 @@ type RunOutcome = {
   costUsd?: number;
   inputTokens?: number;
   outputTokens?: number;
-};
-
-type TrialResult = RunOutcome & {
-  skillId: string;
-  trial: number;
-  checks?: Checks;
-  artifactText?: string;
 };
 
 type CliArgs = {
@@ -127,7 +103,7 @@ const parseArgs = (argv: string[]): CliArgs => {
 const git = (cwd: string, ...args: string[]) =>
   execFile("git", ["-c", "user.email=bench@skillrace.dev", "-c", "user.name=SkillRace", ...args], { cwd });
 
-const ensureSkillCached = async (skill: SkillEntry): Promise<string | null> => {
+const ensureSkillCached = async (skill: RosterSkill): Promise<string | null> => {
   if (!skill.install) return null;
   const target = path.join(SKILL_CACHE, skill.id);
   const cached = await readdir(target).catch(() => null);
@@ -299,7 +275,7 @@ const runCodex = async (
 
 /* ---------------- checks, pooling, summary ---------------- */
 
-const runChecks = async (dir: string, category: Category): Promise<Checks & { artifactText?: string }> => {
+const runChecks = async (dir: string, category: BenchCategory): Promise<TrialChecks & { artifactText?: string }> => {
   const text = await readFile(path.join(dir, category.artifacts[0]), "utf8").catch(() => null);
   const artifactExists = text !== null && text.trim().length > 0;
   const firstLine = text?.trim().split("\n")[0] ?? "";
@@ -326,9 +302,9 @@ const runChecks = async (dir: string, category: Category): Promise<Checks & { ar
 };
 
 const runTrial = async (
-  category: Category,
+  category: BenchCategory,
   fixtureDir: string,
-  skill: SkillEntry,
+  skill: RosterSkill,
   cachedSkillDir: string | null,
   trial: number,
   args: CliArgs,
@@ -394,8 +370,10 @@ const main = async () => {
   const args = parseArgs(process.argv.slice(2));
   await writeFile(EMPTY_MCP_CONFIG, JSON.stringify({ mcpServers: {} }));
   const roster: Roster = JSON.parse(await readFile(path.join(BENCH_DIR, "roster.json"), "utf8"));
-  const category = roster.categories.find((c) => c.id === args.categoryId);
-  if (!category) throw new Error(`unknown category: ${args.categoryId}`);
+  const found = roster.categories.find((c) => c.id === args.categoryId);
+  if (!found) throw new Error(`unknown category: ${args.categoryId}`);
+  if (!found.fixture || !found.artifacts) throw new Error(`category ${args.categoryId} missing fixture/artifacts`);
+  const category = found as BenchCategory;
 
   const skills = category.skills.filter((s) => !args.skills || args.skills.includes(s.id));
   const trialsPerSkill = args.trials ?? roster.trialsPerSkill;
@@ -428,10 +406,7 @@ const main = async () => {
 
   const summaries = skills
     .map((s) => summarize(s.id, trials.filter((t) => t.skillId === s.id)))
-    .sort((a, b) =>
-      (b.medianQuality ?? -1) - (a.medianQuality ?? -1) ||
-      (a.medianDurationS ?? Infinity) - (b.medianDurationS ?? Infinity),
-    );
+    .sort(byQualityDescThenDurationAsc);
 
   const output = {
     category: category.id,

@@ -1,11 +1,10 @@
 import React from "react";
 import {
   AbsoluteFill,
-  Easing,
   Sequence,
-  interpolate,
   useCurrentFrame,
 } from "remotion";
+import { clampedInterpolate, EASE_OUT } from "../anim";
 import { SynthwaveBackground } from "../components/SynthwaveBackground";
 import { NeonText } from "../components/NeonText";
 import { colors, fonts } from "../theme";
@@ -16,11 +15,7 @@ const Line: React.FC<{
   fontSize?: number;
 }> = ({ children, color = colors.dim, fontSize = 44 }) => {
   const frame = useCurrentFrame();
-  const progress = interpolate(frame, [0, 20], [0, 1], {
-    easing: Easing.bezier(0.16, 1, 0.3, 1),
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+  const progress = clampedInterpolate(frame, [0, 20], [0, 1], EASE_OUT);
   return (
     <div
       style={{
