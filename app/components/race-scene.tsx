@@ -36,15 +36,10 @@ type CarSpec = {
   winner: boolean;
 };
 
-/** Advances the shared race clock while running; exposes debug state for tooling. */
+/** Advances the shared race clock while running. */
 const RaceClock = ({ phase, raceTime }: { phase: RacePhase; raceTime: RaceTimeRef }) => {
   useFrame((_, delta) => {
     if (phase === "running") raceTime.current += delta;
-    (window as any).__skillrace = {
-      phase,
-      raceTime: raceTime.current,
-      benchTime: raceTime.current * TIME_SCALE,
-    };
   });
   return null;
 };

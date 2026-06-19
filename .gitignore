@@ -6,3 +6,8 @@ bench/.skill-cache/
 promo/out/
 
 .vercel
+
+# Secrets / env files
+.env
+.env.*
+!.env.example
