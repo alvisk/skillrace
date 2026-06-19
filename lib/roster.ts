@@ -22,8 +22,18 @@ export type Roster = {
 };
 
 export const loadRoster = async (): Promise<Roster> => {
-  const raw = await readFile(path.join(process.cwd(), "bench", "roster.json"), "utf8");
-  return JSON.parse(raw);
+  const rosterPath = path.join(process.cwd(), "bench", "roster.json");
+  let raw: string;
+  try {
+    raw = await readFile(rosterPath, "utf8");
+  } catch (err) {
+    throw new Error(`Cannot read roster at ${rosterPath}: ${(err as NodeJS.ErrnoException).code ?? (err as Error).message}`);
+  }
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new Error(`Malformed JSON in roster file ${rosterPath}`);
+  }
 };
 
 export const formatInstalls = (n?: number): string =>

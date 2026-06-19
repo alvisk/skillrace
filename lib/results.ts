@@ -57,13 +57,25 @@ export const categoriesWithResults = async (): Promise<string[]> => {
   return [...new Set(ids)];
 };
 
+const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /** Newest results file for a category, or null if it has never been raced. */
 export const loadResults = async (categoryId: string): Promise<RaceResults | null> => {
   const files = (await readdir(RESULTS_DIR).catch(() => [] as string[]))
-    .filter((f) => new RegExp(`^${categoryId}-\\d+\\.json$`).test(f))
+    .filter((f) => new RegExp(`^${escapeRegExp(categoryId)}-\\d+\\.json$`).test(f))
     .sort()
     .reverse();
   if (files.length === 0) return null;
-  const raw = await readFile(path.join(RESULTS_DIR, files[0]), "utf8");
-  return JSON.parse(raw);
+  const filePath = path.join(RESULTS_DIR, files[0]);
+  let raw: string;
+  try {
+    raw = await readFile(filePath, "utf8");
+  } catch (err) {
+    throw new Error(`Cannot read results file ${filePath}: ${(err as NodeJS.ErrnoException).code ?? (err as Error).message}`);
+  }
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new Error(`Malformed JSON in results file ${filePath}`);
+  }
 };
