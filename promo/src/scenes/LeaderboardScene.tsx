@@ -1,10 +1,9 @@
 import React from "react";
 import {
   AbsoluteFill,
-  Easing,
-  interpolate,
   useCurrentFrame,
 } from "remotion";
+import { clampedInterpolate, EASE_OUT, fadeIn } from "../anim";
 import { SynthwaveBackground } from "../components/SynthwaveBackground";
 import { NeonText } from "../components/NeonText";
 import { byQuality, type Contender } from "../data";
@@ -16,16 +15,8 @@ const Row: React.FC<{ contender: Contender; index: number }> = ({
 }) => {
   const frame = useCurrentFrame();
   const start = 20 + index * 16;
-  const progress = interpolate(frame, [start, start + 18], [0, 1], {
-    easing: Easing.bezier(0.16, 1, 0.3, 1),
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
-  const barWidth = interpolate(frame, [start + 10, start + 40], [0, 1], {
-    easing: Easing.bezier(0.16, 1, 0.3, 1),
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+  const progress = clampedInterpolate(frame, [start, start + 18], [0, 1], EASE_OUT);
+  const barWidth = clampedInterpolate(frame, [start + 10, start + 40], [0, 1], EASE_OUT);
 
   return (
     <div
@@ -137,16 +128,8 @@ const Row: React.FC<{ contender: Contender; index: number }> = ({
 
 export const LeaderboardScene: React.FC = () => {
   const frame = useCurrentFrame();
-  const titleIn = interpolate(frame, [0, 18], [0, 1], {
-    easing: Easing.bezier(0.16, 1, 0.3, 1),
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
-  const insightIn = interpolate(frame, [110, 135], [0, 1], {
-    easing: Easing.bezier(0.16, 1, 0.3, 1),
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+  const titleIn = fadeIn(frame, 0, 18);
+  const insightIn = fadeIn(frame, 110, 135);
 
   return (
     <AbsoluteFill>

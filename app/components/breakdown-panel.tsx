@@ -2,9 +2,8 @@
 
 import type { CSSProperties } from "react";
 import type { Breakdown } from "@/lib/breakdown";
+import { formatPct, formatPctOrDash } from "@/lib/format";
 import { laneColor } from "@/lib/palette";
-
-const pct = (n: number) => `${Math.round(n * 100)}%`;
 
 type BreakdownPanelProps = {
   breakdown: Breakdown;
@@ -49,10 +48,10 @@ export const BreakdownPanel = ({ breakdown, onClose }: BreakdownPanelProps) => (
           <span>${c.medianCostUsd?.toFixed(3) ?? "?"}</span>
           <span>{c.medianOutputTokens ?? "?"}</span>
           <span>{c.medianTurns ?? "?"}</span>
-          <span>{c.triggerRate === null ? "—" : pct(c.triggerRate)}</span>
+          <span>{formatPctOrDash(c.triggerRate)}</span>
           <span className="bd-checks" title="artifact / format / keywords / no-commit">
-            A {pct(c.checkRates.artifact)} · F {pct(c.checkRates.format)} · K{" "}
-            {pct(c.checkRates.keywords)} · G {pct(c.checkRates.noCommit)}
+            A {formatPct(c.checkRates.artifact)} · F {formatPct(c.checkRates.format)} · K{" "}
+            {formatPct(c.checkRates.keywords)} · G {formatPct(c.checkRates.noCommit)}
           </span>
         </div>
         {c.sampleFirstLine && <p className="bd-sample">“{c.sampleFirstLine}”</p>}

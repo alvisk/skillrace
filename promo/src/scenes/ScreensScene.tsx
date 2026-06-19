@@ -3,10 +3,10 @@ import {
   AbsoluteFill,
   Easing,
   Img,
-  interpolate,
   staticFile,
   useCurrentFrame,
 } from "remotion";
+import { clampedInterpolate } from "../anim";
 import { SynthwaveBackground } from "../components/SynthwaveBackground";
 import { colors, fonts } from "../theme";
 
@@ -19,20 +19,10 @@ const Shot: React.FC<{
 }> = ({ src, caption, from, to, accent }) => {
   const frame = useCurrentFrame();
   const opacity =
-    interpolate(frame, [from, from + 14], [0, 1], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    }) -
-    interpolate(frame, [to - 14, to], [0, 1], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    });
+    clampedInterpolate(frame, [from, from + 14], [0, 1]) -
+    clampedInterpolate(frame, [to - 14, to], [0, 1]);
   // Slow Ken Burns push-in across the shot's lifetime.
-  const scale = interpolate(frame, [from, to], [1, 1.07], {
-    easing: Easing.bezier(0.45, 0, 0.55, 1),
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+  const scale = clampedInterpolate(frame, [from, to], [1, 1.07], Easing.bezier(0.45, 0, 0.55, 1));
 
   if (frame < from || frame > to) {
     return null;

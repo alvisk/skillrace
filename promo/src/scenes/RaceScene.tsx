@@ -5,6 +5,7 @@ import {
   interpolate,
   useCurrentFrame,
 } from "remotion";
+import { clampedInterpolate, EASE_OUT, fadeIn } from "../anim";
 import { SynthwaveBackground } from "../components/SynthwaveBackground";
 import { NeonText } from "../components/NeonText";
 import { contenders, slowestMedianS, bySpeed, type Contender } from "../data";
@@ -30,11 +31,7 @@ const Car: React.FC<{ contender: Contender; lane: number }> = ({
   const frame = useCurrentFrame();
   const done = finishFrame(contender);
 
-  const progress = interpolate(frame, [RACE_START, done], [0, 1], {
-    easing: Easing.bezier(0.3, 0, 0.8, 1),
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+  const progress = clampedInterpolate(frame, [RACE_START, done], [0, 1], Easing.bezier(0.3, 0, 0.8, 1));
   const x = interpolate(progress, [0, 1], [START_X, FINISH_X]);
   // Pure theatre — fades to zero at the line so finish order stays honest.
   const wobble =
@@ -43,11 +40,7 @@ const Car: React.FC<{ contender: Contender; lane: number }> = ({
   const finished = progress >= 1;
   const rank = bySpeed.findIndex((c) => c.id === contender.id) + 1;
 
-  const tagIn = interpolate(frame, [done, done + 10], [0, 1], {
-    easing: Easing.bezier(0.34, 1.56, 0.64, 1),
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+  const tagIn = clampedInterpolate(frame, [done, done + 10], [0, 1], Easing.bezier(0.34, 1.56, 0.64, 1));
 
   const y = LANE_TOP + lane * LANE_HEIGHT;
 
@@ -152,34 +145,20 @@ const Car: React.FC<{ contender: Contender; lane: number }> = ({
 export const RaceScene: React.FC = () => {
   const frame = useCurrentFrame();
 
-  const headerIn = interpolate(frame, [0, 20], [0, 1], {
-    easing: Easing.bezier(0.16, 1, 0.3, 1),
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+  const headerIn = fadeIn(frame, 0, 20);
 
   const benchTime = Math.min(
     Math.max(((frame - RACE_START) / RACE_FRAMES) * slowestMedianS, 0),
     slowestMedianS,
   );
 
-  const goOpacity = interpolate(
+  const goOpacity = clampedInterpolate(
     frame,
     [RACE_START - 14, RACE_START, RACE_START + 18, RACE_START + 30],
     [0, 1, 1, 0],
-    { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
   );
 
-  const verdictIn = interpolate(
-    frame,
-    [RACE_START + RACE_FRAMES + 15, RACE_START + RACE_FRAMES + 35],
-    [0, 1],
-    {
-      easing: Easing.bezier(0.16, 1, 0.3, 1),
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    },
-  );
+  const verdictIn = fadeIn(frame, RACE_START + RACE_FRAMES + 15, RACE_START + RACE_FRAMES + 35);
 
   return (
     <AbsoluteFill>

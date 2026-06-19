@@ -3,6 +3,9 @@ import path from "node:path";
 
 const RESULTS_DIR = path.join(process.cwd(), "bench", "results");
 
+const listResultFiles = (): Promise<string[]> =>
+  readdir(RESULTS_DIR).catch(() => [] as string[]);
+
 export type SkillSummary = {
   skillId: string;
   trials: number;
@@ -28,7 +31,9 @@ export type TrialResult = {
   trial: number;
   ok: boolean;
   error?: string;
+  model?: string;
   durationMs?: number;
+  apiDurationMs?: number;
   numTurns?: number;
   toolCalls?: number;
   skillInvoked?: boolean;
@@ -50,7 +55,7 @@ export type RaceResults = {
 
 /** Category ids that have at least one results file on disk. */
 export const categoriesWithResults = async (): Promise<string[]> => {
-  const files = await readdir(RESULTS_DIR).catch(() => [] as string[]);
+  const files = await listResultFiles();
   const ids = files
     .map((f) => /^(.+)-\d+\.json$/.exec(f)?.[1])
     .filter((id): id is string => Boolean(id));
@@ -59,7 +64,7 @@ export const categoriesWithResults = async (): Promise<string[]> => {
 
 /** Newest results file for a category, or null if it has never been raced. */
 export const loadResults = async (categoryId: string): Promise<RaceResults | null> => {
-  const files = (await readdir(RESULTS_DIR).catch(() => [] as string[]))
+  const files = (await listResultFiles())
     .filter((f) => new RegExp(`^${categoryId}-\\d+\\.json$`).test(f))
     .sort()
     .reverse();

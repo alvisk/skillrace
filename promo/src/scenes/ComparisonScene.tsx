@@ -1,10 +1,9 @@
 import React from "react";
 import {
   AbsoluteFill,
-  Easing,
-  interpolate,
   useCurrentFrame,
 } from "remotion";
+import { clampedInterpolate, EASE_OUT, fadeIn } from "../anim";
 import { SynthwaveBackground } from "../components/SynthwaveBackground";
 import { NeonText } from "../components/NeonText";
 import { codexResults, contenders } from "../data";
@@ -45,11 +44,7 @@ const Cell: React.FC<{
 const Row: React.FC<{ id: string; index: number }> = ({ id, index }) => {
   const frame = useCurrentFrame();
   const start = 30 + index * 14;
-  const progress = interpolate(frame, [start, start + 18], [0, 1], {
-    easing: Easing.bezier(0.16, 1, 0.3, 1),
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+  const progress = clampedInterpolate(frame, [start, start + 18], [0, 1], EASE_OUT);
   const claude = contenders.find((c) => c.id === id)!;
   const codex = codexResults[id];
 
@@ -87,16 +82,8 @@ const Row: React.FC<{ id: string; index: number }> = ({ id, index }) => {
 
 export const ComparisonScene: React.FC = () => {
   const frame = useCurrentFrame();
-  const titleIn = interpolate(frame, [0, 18], [0, 1], {
-    easing: Easing.bezier(0.16, 1, 0.3, 1),
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
-  const insightIn = interpolate(frame, [120, 145], [0, 1], {
-    easing: Easing.bezier(0.16, 1, 0.3, 1),
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+  const titleIn = fadeIn(frame, 0, 18);
+  const insightIn = fadeIn(frame, 120, 145);
 
   return (
     <AbsoluteFill>

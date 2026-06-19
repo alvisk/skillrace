@@ -1,10 +1,9 @@
 import React from "react";
 import {
   AbsoluteFill,
-  Easing,
-  interpolate,
   useCurrentFrame,
 } from "remotion";
+import { clampedInterpolate, EASE_OUT, fadeIn } from "../anim";
 import { SynthwaveBackground } from "../components/SynthwaveBackground";
 import { NeonText } from "../components/NeonText";
 import { colors, fonts, glow } from "../theme";
@@ -41,11 +40,7 @@ const steps: Step[] = [
 const StepCard: React.FC<{ step: Step; index: number }> = ({ step, index }) => {
   const frame = useCurrentFrame();
   const start = 18 + index * 28;
-  const progress = interpolate(frame, [start, start + 22], [0, 1], {
-    easing: Easing.bezier(0.16, 1, 0.3, 1),
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+  const progress = clampedInterpolate(frame, [start, start + 22], [0, 1], EASE_OUT);
 
   return (
     <div
@@ -102,11 +97,7 @@ const StepCard: React.FC<{ step: Step; index: number }> = ({ step, index }) => {
 
 export const HowItWorksScene: React.FC = () => {
   const frame = useCurrentFrame();
-  const titleIn = interpolate(frame, [0, 18], [0, 1], {
-    easing: Easing.bezier(0.16, 1, 0.3, 1),
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+  const titleIn = fadeIn(frame, 0, 18);
 
   return (
     <AbsoluteFill>

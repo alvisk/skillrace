@@ -1,10 +1,9 @@
 import React from "react";
 import {
   AbsoluteFill,
-  Easing,
-  interpolate,
   useCurrentFrame,
 } from "remotion";
+import { clampedInterpolate, EASE_OUT, fadeIn } from "../anim";
 import { SynthwaveBackground } from "../components/SynthwaveBackground";
 import { NeonText, OutlineText } from "../components/NeonText";
 import { colors, fonts, glow } from "../theme";
@@ -18,11 +17,7 @@ const stack = ["VERCEL SANDBOX", "WORKFLOW DEVKIT", "AI GATEWAY", "NEXT.JS"];
 export const OutroScene: React.FC = () => {
   const frame = useCurrentFrame();
 
-  const logoIn = interpolate(frame, [0, 20], [0, 1], {
-    easing: Easing.bezier(0.16, 1, 0.3, 1),
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+  const logoIn = fadeIn(frame, 0, 20);
 
   const typedChars = Math.min(
     Math.max(Math.floor((frame - TYPE_START) * CHARS_PER_FRAME), 0),
@@ -31,11 +26,7 @@ export const OutroScene: React.FC = () => {
   const typed = COMMAND.slice(0, typedChars);
   const cursorOn = Math.floor(frame / 12) % 2 === 0;
 
-  const ctaIn = interpolate(frame, [110, 132], [0, 1], {
-    easing: Easing.bezier(0.16, 1, 0.3, 1),
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+  const ctaIn = fadeIn(frame, 110, 132);
 
   return (
     <AbsoluteFill>
@@ -61,10 +52,7 @@ export const OutroScene: React.FC = () => {
 
         <div
           style={{
-            opacity: interpolate(frame, [20, 36], [0, 1], {
-              extrapolateLeft: "clamp",
-              extrapolateRight: "clamp",
-            }),
+            opacity: clampedInterpolate(frame, [20, 36], [0, 1]),
             width: 980,
             borderRadius: 14,
             border: `1.5px solid ${colors.purple}`,
@@ -91,15 +79,11 @@ export const OutroScene: React.FC = () => {
 
         <div style={{ display: "flex", gap: 22, marginTop: 8 }}>
           {stack.map((item, i) => {
-            const itemIn = interpolate(
+            const itemIn = clampedInterpolate(
               frame,
               [70 + i * 8, 84 + i * 8],
               [0, 1],
-              {
-                easing: Easing.bezier(0.16, 1, 0.3, 1),
-                extrapolateLeft: "clamp",
-                extrapolateRight: "clamp",
-              },
+              EASE_OUT,
             );
             return (
               <div

@@ -1,9 +1,7 @@
 import type { CSSProperties } from "react";
+import { formatPctOrDash } from "@/lib/format";
 import { laneColor } from "@/lib/palette";
 import type { RaceResults } from "@/lib/results";
-
-const formatTrigger = (rate: number | null): string =>
-  rate === null ? "—" : `${Math.round(rate * 100)}%`;
 
 export const Hud = ({ results }: { results: RaceResults }) => (
   <aside className="hud hud-board">
@@ -22,7 +20,7 @@ export const Hud = ({ results }: { results: RaceResults }) => (
             </div>
             <small>
               {s.medianDurationS ?? "?"}s · ${s.medianCostUsd?.toFixed(3) ?? "?"} ·{" "}
-              {s.medianOutputTokens ?? "?"} tok · trigger {formatTrigger(s.triggerRate)}
+              {s.medianOutputTokens ?? "?"} tok · trigger {formatPctOrDash(s.triggerRate)}
             </small>
           </div>
           <span className="quality">{(s.medianQuality ?? 0).toFixed(2)}</span>
