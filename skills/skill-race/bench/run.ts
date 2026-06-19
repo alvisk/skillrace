@@ -135,10 +135,15 @@ const ensureSkillCached = async (skill: SkillEntry): Promise<string | null> => {
 
   console.log(`  installing ${skill.install} ...`);
   const work = await mkdtemp(path.join(tmpdir(), "skillrace-install-"));
-  await execFile("npx", ["-y", "skills", "add", skill.install, "-y"], {
-    cwd: work,
-    timeout: 180_000,
-  });
+  try {
+    await execFile("npx", ["-y", "skills", "add", skill.install, "-y"], {
+      cwd: work,
+      timeout: 180_000,
+    });
+  } catch (err) {
+    const msg = (err as Error & { stderr?: string }).stderr || (err as Error).message;
+    throw new Error(`Failed to install skill ${skill.id} (${skill.install}): ${msg.slice(0, 500)}`);
+  }
   for (const root of [".agents/skills", ".claude/skills"]) {
     const entries = await readdir(path.join(work, root)).catch(() => [] as string[]);
     if (entries.length > 0) {
@@ -172,17 +177,22 @@ const setupTrialDir = async (
 
 type StreamEvent = Record<string, any>;
 
-const parseJsonl = (stdout: string): StreamEvent[] =>
-  stdout
-    .split("\n")
-    .filter(Boolean)
-    .flatMap((line) => {
-      try {
-        return [JSON.parse(line)];
-      } catch {
-        return [];
-      }
-    });
+const parseJsonl = (stdout: string): StreamEvent[] => {
+  const lines = stdout.split("\n").filter(Boolean);
+  const events: StreamEvent[] = [];
+  let dropped = 0;
+  for (const line of lines) {
+    try {
+      events.push(JSON.parse(line));
+    } catch {
+      dropped++;
+    }
+  }
+  if (dropped > 0) {
+    console.warn(`  [parseJsonl] dropped ${dropped}/${lines.length} unparseable line(s)`);
+  }
+  return events;
+};
 
 /* ---------------- Claude Code backend ---------------- */
 
@@ -234,7 +244,14 @@ const runClaude = async (dir: string, prompt: string, model?: string): Promise<R
 /** Fresh HOME/CODEX_HOME with only auth copied in — drops user skills/config. */
 const prepareCodexHome = async (): Promise<string> => {
   const home = await mkdtemp(path.join(tmpdir(), "skillrace-codex-home-"));
-  await cp(path.join(homedir(), ".codex", "auth.json"), path.join(home, "auth.json"));
+  const authSrc = path.join(homedir(), ".codex", "auth.json");
+  try {
+    await cp(authSrc, path.join(home, "auth.json"));
+  } catch (err) {
+    throw new Error(
+      `Cannot copy Codex auth from ${authSrc} — is Codex CLI logged in? (${(err as Error).message})`,
+    );
+  }
   return home;
 };
 
@@ -345,7 +362,7 @@ const runTrial = async (
   } catch (err) {
     return { skillId: skill.id, trial, ok: false, error: String(err).slice(0, 500) };
   } finally {
-    if (!args.keep) await rm(dir, { recursive: true, force: true });
+    if (!args.keep) await rm(dir, { recursive: true, force: true }).catch(() => {});
     else console.log(`  kept trial dir: ${dir}`);
   }
 };
@@ -456,4 +473,7 @@ const main = async () => {
   if (codexHome) await rm(codexHome, { recursive: true, force: true });
 };
 
-await main();
+await main().catch((err) => {
+  console.error("SkillRace fatal:", err instanceof Error ? err.message : err);
+  process.exitCode = 1;
+});

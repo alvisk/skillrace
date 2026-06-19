@@ -15,8 +15,9 @@ const Page = async ({ searchParams }: { searchParams: Promise<{ category?: strin
   const activeId =
     category && roster.categories.some((c) => c.id === category)
       ? category
-      : (withResults[0] ?? roster.categories[0].id);
-  const active = roster.categories.find((c) => c.id === activeId)!;
+      : (withResults[0] ?? roster.categories[0]?.id);
+  const active = roster.categories.find((c) => c.id === activeId) ?? roster.categories[0];
+  if (!active) throw new Error("Roster has no categories");
 
   const results = await loadResults(activeId);
   const breakdown = results ? buildBreakdown(results) : null;
