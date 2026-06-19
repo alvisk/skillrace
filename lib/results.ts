@@ -57,10 +57,13 @@ export const categoriesWithResults = async (): Promise<string[]> => {
   return [...new Set(ids)];
 };
 
+const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /** Newest results file for a category, or null if it has never been raced. */
 export const loadResults = async (categoryId: string): Promise<RaceResults | null> => {
+  const escaped = escapeRegExp(categoryId);
   const files = (await readdir(RESULTS_DIR).catch(() => [] as string[]))
-    .filter((f) => new RegExp(`^${categoryId}-\\d+\\.json$`).test(f))
+    .filter((f) => new RegExp(`^${escaped}-\\d+\\.json$`).test(f))
     .sort()
     .reverse();
   if (files.length === 0) return null;
