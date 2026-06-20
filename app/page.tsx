@@ -6,7 +6,7 @@ import { Hud } from "./components/hud";
 import { RaceStage } from "./components/race-stage";
 import { Sidebar } from "./components/sidebar";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 const Page = async ({ searchParams }: { searchParams: Promise<{ category?: string }> }) => {
   const { category } = await searchParams;

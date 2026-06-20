@@ -22,11 +22,13 @@
  * trusts the roster. Untrusted-skill isolation is the Vercel Sandbox step.
  */
 import { execFile as execFileCb } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { appendFile, cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { median, parseArgs, parseJsonl, runPool, validateInstall } from "./utils.js";
+import type { AgentKind, CliArgs, StreamEvent } from "./utils.js";
 
 const execFile = promisify(execFileCb);
 
@@ -39,8 +41,6 @@ const TRIAL_TIMEOUT_MS = 300_000;
 const MAX_TURNS = 25;
 const CONVENTIONAL_RE =
   /^(feat|fix|docs|chore|refactor|perf|test|build|ci|style|revert)(\([^)]+\))?!?: .+/;
-
-type AgentKind = "claude" | "codex";
 
 /** Where each agent CLI discovers project-level skills. */
 const SKILL_DEST: Record<AgentKind, string> = {
@@ -95,40 +95,12 @@ type TrialResult = RunOutcome & {
   artifactText?: string;
 };
 
-type CliArgs = {
-  categoryId: string;
-  agent: AgentKind;
-  trials?: number;
-  skills?: string[];
-  model?: string;
-  concurrency: number;
-  keep: boolean;
-};
-
-const parseArgs = (argv: string[]): CliArgs => {
-  const flagValue = (name: string): string | undefined => {
-    const i = argv.indexOf(name);
-    return i >= 0 ? argv[i + 1] : undefined;
-  };
-  const positional = argv.filter((a, i) => !a.startsWith("--") && !argv[i - 1]?.startsWith("--"));
-  const agent = (flagValue("--agent") ?? "claude") as AgentKind;
-  if (agent !== "claude" && agent !== "codex") throw new Error(`unknown agent: ${agent}`);
-  return {
-    categoryId: positional[0] ?? "commit-message",
-    agent,
-    trials: flagValue("--trials") ? Number(flagValue("--trials")) : undefined,
-    skills: flagValue("--skills")?.split(","),
-    model: flagValue("--model"),
-    concurrency: flagValue("--concurrency") ? Number(flagValue("--concurrency")) : 3,
-    keep: argv.includes("--keep"),
-  };
-};
-
 const git = (cwd: string, ...args: string[]) =>
   execFile("git", ["-c", "user.email=bench@skillrace.dev", "-c", "user.name=SkillRace", ...args], { cwd });
 
 const ensureSkillCached = async (skill: SkillEntry): Promise<string | null> => {
   if (!skill.install) return null;
+  validateInstall(skill.install);
   const target = path.join(SKILL_CACHE, skill.id);
   const cached = await readdir(target).catch(() => null);
   if (cached && cached.length > 0) return target;
@@ -169,20 +141,6 @@ const setupTrialDir = async (
   }
   return dir;
 };
-
-type StreamEvent = Record<string, any>;
-
-const parseJsonl = (stdout: string): StreamEvent[] =>
-  stdout
-    .split("\n")
-    .filter(Boolean)
-    .flatMap((line) => {
-      try {
-        return [JSON.parse(line)];
-      } catch {
-        return [];
-      }
-    });
 
 /* ---------------- Claude Code backend ---------------- */
 
@@ -334,8 +292,9 @@ const runTrial = async (
   args: CliArgs,
   codexHome: string | null,
 ): Promise<TrialResult> => {
-  const dir = await setupTrialDir(fixtureDir, cachedSkillDir, SKILL_DEST[args.agent]);
+  let dir: string | undefined;
   try {
+    dir = await setupTrialDir(fixtureDir, cachedSkillDir, SKILL_DEST[args.agent]);
     const outcome =
       args.agent === "codex"
         ? await runCodex(dir, category.taskPrompt, args.model, codexHome!)
@@ -346,30 +305,12 @@ const runTrial = async (
   } catch (err) {
     return { skillId: skill.id, trial, ok: false, error: String(err).slice(0, 500) };
   } finally {
-    if (!args.keep) await rm(dir, { recursive: true, force: true });
-    else console.log(`  kept trial dir: ${dir}`);
+    if (dir && !args.keep) await rm(dir, { recursive: true, force: true });
+    else if (dir) console.log(`  kept trial dir: ${dir}`);
   }
 };
 
-const runPool = async <T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> => {
-  const results: R[] = new Array(items.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++;
-      results[i] = await fn(items[i]);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return results;
-};
 
-const median = (xs: number[]): number | null => {
-  if (xs.length === 0) return null;
-  const s = [...xs].sort((a, b) => a - b);
-  const mid = Math.floor(s.length / 2);
-  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
-};
 
 const summarize = (skillId: string, trials: TrialResult[]) => {
   const ok = trials.filter((t) => t.ok);
@@ -414,11 +355,16 @@ const main = async () => {
     Array.from({ length: trialsPerSkill }, (_, i) => ({ skill, trial: i + 1 })),
   );
 
+  await mkdir(RESULTS_DIR, { recursive: true });
+  const partialPath = path.join(RESULTS_DIR, `${category.id}-partial.jsonl`);
+  await writeFile(partialPath, "");
+
   console.log(`\nRunning ${jobs.length} trials (concurrency ${args.concurrency}):`);
   const trials = await runPool(jobs, args.concurrency, async ({ skill, trial }) => {
     const result = await runTrial(
       category, fixtureDir, skill, cacheDirs.get(skill.id) ?? null, trial, args, codexHome,
     );
+    await appendFile(partialPath, JSON.stringify(result) + "\n");
     const status = result.ok
       ? `${(result.durationMs! / 1000).toFixed(1)}s, quality ${result.checks?.quality}`
       : `ERROR: ${result.error}`;
@@ -445,10 +391,10 @@ const main = async () => {
     summary: summaries,
     trials,
   };
-  await mkdir(RESULTS_DIR, { recursive: true });
   const outPath = path.join(RESULTS_DIR, `${category.id}-${Date.now()}.json`);
   await writeFile(outPath, JSON.stringify(output, null, 2));
   await writeFile(path.join(RESULTS_DIR, "latest.json"), JSON.stringify(output, null, 2));
+  await rm(partialPath, { force: true });
 
   console.log("\nLeaderboard (quality desc, speed tiebreak):");
   console.table(summaries);
